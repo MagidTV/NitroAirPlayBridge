@@ -1,0 +1,134 @@
+/**
+ *  Copyright (C) 2018  Juho Vähä-Herttua
+ *
+ *  This library is free software; you can redistribute it and/or
+ *  modify it under the terms of the GNU Lesser General Public
+ *  License as published by the Free Software Foundation; either
+ *  version 2.1 of the License, or (at your option) any later version.
+ *
+ *  This library is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ *  Lesser General Public License for more details.
+ */
+
+/* This file should be only included from airplay.c as it defines static
+ * handler functions and depends on airplay internals */
+
+/* A handler may replace *response to answer with another status. */
+typedef void (*airplay_handler_t)(airplay_conn_t *, http_request_t *,
+                               http_response_t **, char **, int *);
+
+static void
+airplay_handler_pairsetup(airplay_conn_t* conn,
+	http_request_t* request, http_response_t** response,
+	char** response_data, int* response_datalen)
+{
+	unsigned char public_key[32];
+	const char* data;
+	int datalen;
+
+	data = http_request_get_data(request, &datalen);
+	if (data == NULL || datalen != 32) {
+		logger_log(conn->airplay->logger, LOGGER_ERR, "Invalid pair-setup data");
+		airplay_respond(request, response, 400, "Bad Request");
+		return;
+	}
+
+	pairing_get_public_key(conn->airplay->pairing, public_key);
+	pairing_session_set_setup_status(conn->pairing);
+
+	*response_data = malloc(sizeof(public_key));
+	if (*response_data) {
+		http_response_add_header(*response, "Content-Type", "application/octet-stream");
+		memcpy(*response_data, public_key, sizeof(public_key));
+		*response_datalen = sizeof(public_key);
+	}
+}
+
+static void
+airplay_handler_pairverify(airplay_conn_t*conn,
+                        http_request_t *request, http_response_t **response,
+                        char **response_data, int *response_datalen)
+{
+	unsigned char public_key[32];
+	unsigned char signature[64];
+	const unsigned char *data;
+	int datalen;
+
+	if (pairing_session_check_handshake_status(conn->pairing)) {
+		return;
+	}
+
+	data = (unsigned char *) http_request_get_data(request, &datalen);
+	if (data == NULL || datalen < 4) {
+		logger_log(conn->airplay->logger, LOGGER_ERR, "Invalid pair-verify data");
+		airplay_respond(request, response, 400, "Bad Request");
+		return;
+	}
+	switch (data[0]) {
+	case 1:
+		if (datalen != 4 + 32 + 32) {
+			logger_log(conn->airplay->logger, LOGGER_ERR, "Invalid pair-verify data");
+			airplay_respond(request, response, 400, "Bad Request");
+			return;
+		}
+		if (pairing_session_handshake(conn->pairing, data + 4, data + 4 + 32) ||
+			pairing_session_get_public_key(conn->pairing, public_key) ||
+			pairing_session_get_signature(conn->pairing, signature)) {
+			logger_log(conn->airplay->logger, LOGGER_ERR, "Error initializing pair-verify handshake");
+			airplay_respond(request, response, 400, "Bad Request");
+			return;
+		}
+		*response_data = malloc(sizeof(public_key) + sizeof(signature));
+		if (*response_data) {
+			http_response_add_header(*response, "Content-Type", "application/octet-stream");
+			memcpy(*response_data, public_key, sizeof(public_key));
+			memcpy(*response_data + sizeof(public_key), signature, sizeof(signature));
+			*response_datalen = sizeof(public_key) + sizeof(signature);
+		}
+		break;
+	case 0:
+		if (datalen != 4 + 64) {
+			logger_log(conn->airplay->logger, LOGGER_ERR, "Invalid pair-verify data");
+			airplay_respond(request, response, 400, "Bad Request");
+			return;
+		}
+
+		if (pairing_session_finish(conn->pairing, data + 4)) {
+			logger_log(conn->airplay->logger, LOGGER_ERR, "Incorrect pair-verify signature");
+			http_response_set_disconnect(*response, 1);
+			return;
+		}
+		http_response_add_header(*response, "Content-Type", "application/octet-stream");
+		break;
+	}
+}
+
+static void
+airplay_handler_serverinfo(airplay_conn_t* conn,
+	http_request_t* request, http_response_t** response,
+	char** response_data, int* response_datalen)
+{
+	const int size = 1024;
+	char deviceid[3 * MAX_HWADDR_LEN];
+	char *data;
+	int length;
+
+	memset(deviceid, 0, sizeof(deviceid));
+	if (utils_hwaddr_airplay(deviceid, sizeof(deviceid), (const char *)conn->airplay->hwaddr, conn->airplay->hwaddrlen) < 0) {
+		deviceid[0] = '\0';
+	}
+	data = malloc(size);
+	if (!data) {
+		return;
+	}
+	length = snprintf(data, size, SERVER_INFO, deviceid, GLOBAL_FEATURES_1);
+	if (length <= 0 || length >= size) {
+		free(data);
+		return;
+	}
+	http_response_add_header(*response, "Content-Type", "text/x-apple-plist+xml");
+	*response_data = data;
+	*response_datalen = length;
+}

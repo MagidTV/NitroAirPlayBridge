@@ -1,0 +1,18 @@
+Nitro AirPlay Bridge (Add-on for Nitro Stream)
+
+This package is a standalone, open-source AirPlay receiver bridge for
+Nitro Stream, built on xenos1337/AirPlayServer (a fork of fingergit/airplay2-win).
+
+Included components and licenses:
+- NitroBridge additions & AirPlayServer core: MIT License (LICENSE)
+- PlayFair interoperability code: GNU GPL-3.0 (PLAYFAIR-LICENSE-GPL-3.0.md)
+- FFmpeg (avcodec-62.dll, avutil-60.dll, swscale-9.dll) & libplist:
+  LGPL-2.1-or-later (THIRD_PARTY_NOTICES.md)
+- Apple Lossless Audio Codec (ALAC) decoder: Apache-2.0 (ALAC-LICENSE.txt)
+
+All full license texts and third-party notices are installed in the
+application folder. Source code for this bridge is available under the
+corresponding open-source licenses.
+
+This is an unofficial AirPlay implementation. Apple, AirPlay, iPhone, and
+iPad are trademarks of Apple Inc.
