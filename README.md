@@ -5,7 +5,6 @@ Standalone, open-source headless AirPlay 2 receiver bridge for **Nitro Stream**,
 ### What This Adds
 - **`NitroBridge/`**: Headless AirPlay 2 receiver streaming raw H.264 video (`2560x1440 @ 60 FPS`) and 16-bit PCM audio over Local TCP (`127.0.0.1:19420`), with built-in Windows DNS-SD advertisement (`WinDnssdAdvertiser.h` via `DnsServiceRegister`, no Apple Bonjour required on Windows 10/11).
 - **`airplay2dll/`**: Added `fgServerStartHeadlessWithDisplay(...)` for configurable headless display dimensions.
-- **`installer/` & `build-installer.bat`**: Standalone Inno Setup installer (`NitroAirPlayBridge-Setup-1.0.0-x64.exe`) that configures the Windows Firewall rule automatically.
 
 All upstream licenses and notices (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `AirPlayServerLib/lib/playfair/LICENSE.md`, `AirPlayServerLib/lib/alac/LICENSE`) are preserved intact.
 

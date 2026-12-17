@@ -151,3 +151,8 @@ installer/Output/
 **/x64/
 **/Release/
 **/Debug/
+/build-installer.bat
+/installer/NitroAirPlayBridge.iss
+/installer/INSTALLER_LICENSE.txt
+/NitroBridge/NitroBridgeTestClient.cpp
+/NitroBridge/NitroBridgeTestClient.vcxproj
